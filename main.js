@@ -197,44 +197,140 @@ function handleScroll() {
 }
 
 // Initialize immediately on load
-// Initialize immediately on load
+// Boot Sequence State
+let isBooting = true;
+let audioEnabled = false;
+
+// Initialize Boot Sequence
 function init() {
-    // Setup Video
+    // 1. Initial State: Video Paused & Hidden
     video.currentTime = 0;
     video.loop = false;
-    video.playbackRate = 1.0; // Natural Speed (10s video = 10s duration)
+    video.playbackRate = 1.0;
+    video.muted = true;
+    video.pause(); // Ensure NO video plays
+
+    // Hide the main content container initially (Scene 2)
+    gsap.set(container, { opacity: 0 });
+    gsap.set('.video-container', { opacity: 0 }); // Explicitly hide video wrapper
 
     // Setup Audio
     audio.currentTime = 0;
     audio.loop = false;
-    audio.playbackRate = 1.0; // Match video rate
+    audio.playbackRate = 1.0;
     audio.volume = 1.0;
 
+    // 2. Run Loader Animation immediately
+    runSystemLoader();
+
+    // 3. User Interaction Handlers
+    document.getElementById('btn-audio').addEventListener('click', () => launchExperience(true));
+    document.getElementById('btn-silent').addEventListener('click', () => launchExperience(false));
+}
+
+// Phase 1: Loader Animation
+function runSystemLoader() {
+    const bar = document.querySelector('.loader-bar');
+    const percentTxt = document.getElementById('load-percent');
+    const loaderView = document.getElementById('loader-view');
+    const interactView = document.getElementById('interaction-view');
+
+    let progress = 0;
+    const duration = 3000; // 3s loading time (slightly faster system feel)
+    const interval = 30;
+    const step = 100 / (duration / interval);
+
+    const timer = setInterval(() => {
+        progress += step;
+        if (progress >= 100) {
+            progress = 100;
+            clearInterval(timer);
+
+            // Transition to Phase 2 (Status Panel)
+            gsap.to(loaderView, {
+                opacity: 0, duration: 0.4, onComplete: () => {
+                    loaderView.style.display = 'none';
+                    interactView.style.display = 'flex';
+                    gsap.to(interactView, { opacity: 1, duration: 0.6 });
+                }
+            });
+        }
+
+        bar.style.width = `${progress}%`;
+        percentTxt.innerText = Math.round(progress);
+    }, interval);
+}
+
+// Phase 3: Launch Full Experience
+function launchExperience(enableAudio) {
+    if (!isBooting) return;
+    isBooting = false;
+    audioEnabled = enableAudio;
+
+    // Smooth transition: Fade out System UI -> Fade in Video
+    const bootOverlay = document.getElementById('boot-sequence');
+
+    // 1. Fade out System Interface
+    gsap.to(bootOverlay, {
+        opacity: 0,
+        duration: 1.2,
+        ease: "power2.inOut",
+        onComplete: () => {
+            bootOverlay.style.display = 'none';
+        }
+    });
+
+    // 2. Fade in Content (Video + Slides)
+    // Slight delay to ensure smooth cross-dissolve feel
+    gsap.to('.video-container', { opacity: 1, duration: 2.0, delay: 0.2 });
+    gsap.to(container, { opacity: 1, duration: 2.0, delay: 0.2 });
+
+    // 3. Start Media
+    video.currentTime = 0;
+    audio.currentTime = 0;
+
+    // Setup Audio State
+    if (audioEnabled) {
+        video.muted = false;
+        audio.play().catch(e => console.warn("Audio start failed", e));
+    } else {
+        video.muted = true;
+    }
+
+    // Start Video (Scene 2 starts now)
+    video.play();
+
+    // Initialize Master System logic
+    initMasterSystem();
+}
+
+// Core Logic Wrapper
+function initMasterSystem() {
     // --- Master-Slave Synchronization ---
 
     // 1. Sync Play/Pause
     video.addEventListener('play', () => {
-        audio.play().catch(e => console.log('Audio play pending interaction'));
+        if (audioEnabled) audio.play();
     });
     video.addEventListener('pause', () => {
-        audio.pause();
+        if (audioEnabled) audio.pause();
     });
 
-    // 2. Sync Time (Seek/Scrub)
+    // 2. Sync Time
     video.addEventListener('seeking', () => {
-        audio.currentTime = video.currentTime;
+        if (audioEnabled) audio.currentTime = video.currentTime;
     });
 
-    // 3. Periodic Drift Correction (optional, but good for long videos)
+    // 3. Drift Correction
     video.addEventListener('timeupdate', () => {
-        if (Math.abs(audio.currentTime - video.currentTime) > 0.3) {
+        if (audioEnabled && Math.abs(audio.currentTime - video.currentTime) > 0.3) {
             audio.currentTime = video.currentTime;
         }
 
         // Safety check for end of video
         if (video.currentTime >= video.duration - 0.1) {
             video.pause();
-            audio.pause(); // Ensure audio stops too
+            if (audioEnabled) audio.pause();
             video.currentTime = video.duration;
             autoScrollEnabled = false;
             if (videoPlaybackMonitor) {
@@ -244,10 +340,10 @@ function init() {
         }
     });
 
-    // Prevent video/audio from looping back to start
+    // End Handler
     video.addEventListener('ended', () => {
         video.pause();
-        audio.pause();
+        if (audioEnabled) audio.pause();
         video.currentTime = video.duration;
         autoScrollEnabled = false;
         if (videoPlaybackMonitor) {
@@ -260,42 +356,12 @@ function init() {
     // Start at section 0
     activateSection(0);
 
-    // Attempt autoplay
-    video.play().then(() => {
-        console.log('Video autoplaying successfully');
-        startVideoSyncedFlow();
-        // Try audio too (might fail if no interaction)
-        audio.play().catch(() => console.log('Audio waiting for interaction...'));
-    }).catch(err => {
-        console.warn('Autoplay blocked, attempting workaround:', err);
-        // Fallback: wait for interaction
-        const startOnInteraction = () => {
-            video.play().then(() => {
-                audio.play(); // Should work now on interaction
-                startVideoSyncedFlow();
-                document.removeEventListener('click', startOnInteraction);
-                document.removeEventListener('touchstart', startOnInteraction);
-                document.removeEventListener('scroll', startOnInteraction);
-            });
-        };
-        document.addEventListener('click', startOnInteraction);
-        document.addEventListener('touchstart', startOnInteraction);
-        document.addEventListener('scroll', startOnInteraction);
-    });
-
-    // Global interaction listener to unmute/start audio if it failed initially
-    const enableAudio = () => {
-        if (audio.paused && !video.paused) {
-            audio.play();
-        }
-        document.removeEventListener('click', enableAudio);
-    };
-    document.addEventListener('click', enableAudio);
+    // Begin Auto-Flow
+    startVideoSyncedFlow();
 
     // Listen for manual scrolls
     container.addEventListener('scroll', handleScroll);
 }
-
 
 
 // Start immediately when DOM is ready

@@ -23,6 +23,33 @@
                 <source src="./audio.mp3" type="audio/mp3">
             </audio>
             <div class="video-overlay"></div>
+
+        </div>
+        <!-- Boot Sequence Overlay -->
+        <div id="boot-sequence">
+            <div class="boot-content">
+                <img src="./remove_bg_makerstrive_logo.png" alt="MakerStrive Systems" class="boot-logo">
+
+                <div id="loader-view">
+                    <div class="system-loader">
+                        <div class="loader-bar"></div>
+                    </div>
+                    <div class="loader-text">INITIALIZING SYSTEMS — <span id="load-percent">0</span>%</div>
+                </div>
+
+                <div id="interaction-view" style="display: none; opacity: 0;">
+                    <div class="system-status">SYSTEM INITIALIZED</div>
+                    <div class="mode-select-text">SELECT OPERATIONAL MODE</div>
+                    <div class="boot-actions">
+                        <button id="btn-audio" class="boot-btn">
+                            <span class="btn-bracket">[</span> ENABLE AUDIO <span class="btn-bracket">]</span>
+                        </button>
+                        <button id="btn-silent" class="boot-btn">
+                            <span class="btn-bracket">[</span> SILENT MODE <span class="btn-bracket">]</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div class="content-container">
