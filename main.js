@@ -4,17 +4,17 @@ import { ScrollToPlugin } from 'gsap/ScrollToPlugin';
 gsap.registerPlugin(ScrollToPlugin);
 
 const video = document.getElementById('intro-video');
+const audio = document.getElementById('intro-audio');
 const enterBtn = document.querySelector('.enter-btn');
 const container = document.querySelector('.content-container');
 
-// Section definitions: Adjusted for 10s source video playing over 12s (Rate 0.833)
-// Wall Time: 3s, 4s, 3s, 2s
-// Media Time: 2.5s, 3.33s, 2.5s, 1.67s
+// Section definitions: Natural 10s Duration (Rate 1.0)
+// Timing: 2s, 3s, 3s, 2s
 const sections = [
-    { id: 1, start: 0, end: 2.5, textId: '#text-1', duration: 3000 },
-    { id: 2, start: 2.5, end: 5.83, textId: '#text-2', duration: 4000 },
-    { id: 3, start: 5.83, end: 8.33, textId: '#text-3', duration: 3000 },
-    { id: 4, start: 8.33, end: 10, textId: '.enter-container', duration: 2000 }
+    { id: 1, start: 0, end: 2, textId: '#text-1', duration: 2000 },
+    { id: 2, start: 2, end: 5, textId: '#text-2', duration: 3000 },
+    { id: 3, start: 5, end: 8, textId: '#text-3', duration: 3000 },
+    { id: 4, start: 8, end: 10, textId: '.enter-container', duration: 2000 }
 ];
 
 let currentSection = -1;
@@ -24,7 +24,23 @@ let autoScrollEnabled = true;
 let videoPlaybackMonitor = null;
 let manualScrollTimeout = null;
 
-console.log('Continuous Video Flow Mode Initialized');
+console.log('Continuous Video-Audio Flow Mode Initialized');
+
+// ... [Keep scrollToSection function exactly as is] ... (omitted for brevity, handled by tool's context matching if careful, but replace_file_content needs contiguous block. I will just replace the top variable declaration and init since that's where changes are needed, and add the sync function separately to avoid huge replacements)
+
+// Helper: Sync Audio to Video (Master-Slave)
+function syncAudioToVideo() {
+    audio.currentTime = video.currentTime;
+    // Only play if video is playing
+    if (!video.paused) {
+        audio.play().catch(e => console.warn("Audio play failed (waiting for interaction):", e));
+    } else {
+        audio.pause();
+    }
+}
+
+// ... existing code ...
+
 
 // Smoothly scroll to a section
 function scrollToSection(sectionIndex) {
@@ -87,8 +103,8 @@ function startVideoSyncedFlow() {
             }
         }
 
-        // Handle video end (section 4 active during last segment)
-        if (currentTime >= 8.33 && currentTime < 10) {
+        // Handle video end (section 4 active during last 2 seconds)
+        if (currentTime >= 8 && currentTime < 10) {
             targetSection = 3;
         }
 
@@ -120,44 +136,56 @@ function startVideoSyncedFlow() {
 }
 
 // Handle manual scroll - sync video to section instantly
+// Handle manual scroll - sync video only on manual interaction
 function handleScroll() {
     const scrollTop = container.scrollTop;
     const sectionHeight = window.innerHeight;
     const index = Math.round(scrollTop / sectionHeight);
 
-    if (index >= 0 && index < sections.length) {
-        // Detect scroll direction
-        if (index < currentSection) {
-            // Scrolled BACKWARD - pause auto-scroll, stop video monitoring
-            autoScrollEnabled = false;
-            if (videoPlaybackMonitor) {
-                clearInterval(videoPlaybackMonitor);
-                videoPlaybackMonitor = null;
+    // Only process if index changed
+    if (index >= 0 && index < sections.length && index !== currentSection) {
+
+        // Detect if this is a manual scroll or auto-scroll
+        // If autoScrollEnabled is true and we're just moving to the next sequential section, 
+        // DON'T force seek - let video flow naturally.
+        const isSequential = (index === currentSection + 1) && autoScrollEnabled;
+
+        if (!isSequential) {
+            // This is likely a manual jump or a backward scroll
+
+            if (index < currentSection) {
+                // Scrolled BACKWARD
+                autoScrollEnabled = false;
+                if (videoPlaybackMonitor) {
+                    clearInterval(videoPlaybackMonitor);
+                    videoPlaybackMonitor = null;
+                }
+                console.log('⬇️ Swipe DOWN - Auto-scroll PAUSED');
+            } else if (index > currentSection) {
+                // Scrolled FORWARD manually (skipped a section or dragged fast)
+                autoScrollEnabled = true;
+                if (videoPlaybackMonitor) {
+                    clearInterval(videoPlaybackMonitor);
+                }
+                startVideoSyncedFlow();
+                console.log('⬆️ Swipe UP - Resyncing Flow');
             }
-            console.log('⬇️ Swipe DOWN - Auto-scroll PAUSED, video free-running');
-        } else if (index > currentSection) {
-            // Scrolled FORWARD - resume auto-scroll, restart video monitoring
-            autoScrollEnabled = true;
-            if (videoPlaybackMonitor) {
-                clearInterval(videoPlaybackMonitor);
+
+            // FORCE SEEK only on manual/non-sequential jumps
+            if (Math.abs(video.currentTime - sections[index].start) > 0.5) {
+                video.currentTime = sections[index].start;
             }
-            startVideoSyncedFlow();
-            console.log('⬆️ Swipe UP - Auto-scroll RESUMED, 3-4-3-2 flow active');
         }
 
-        // Instantly sync video to this section's start time
-        if (index !== currentSection) {
-            video.currentTime = sections[index].start;
-            activateSection(index);
+        // Always update text animations
+        activateSection(index);
 
-            // Always play video when manually scrolling (except if at final frame)
-            if (video.paused && !(index === 3 && video.currentTime >= 9.9)) {
-                video.play();
-            }
+        // Ensure playback continues
+        if (video.paused && !(index === 3 && video.currentTime >= 9.9)) {
+            video.play();
         }
     }
 
-    // Debounce: After manual scroll stops, ensure video is playing
     clearTimeout(manualScrollTimeout);
     manualScrollTimeout = setTimeout(() => {
         if (currentSection < 3 && video.paused) {
@@ -169,27 +197,44 @@ function handleScroll() {
 }
 
 // Initialize immediately on load
+// Initialize immediately on load
 function init() {
+    // Setup Video
     video.currentTime = 0;
     video.loop = false;
-    video.playbackRate = 0.833; // Slow down 10s video to 12s (10/12 = 0.833)
+    video.playbackRate = 1.0; // Natural Speed (10s video = 10s duration)
 
-    // Prevent video from looping back to start
-    video.addEventListener('ended', () => {
-        video.pause();
-        video.currentTime = video.duration; // Stay at the very end
-        autoScrollEnabled = false;
-        if (videoPlaybackMonitor) {
-            clearInterval(videoPlaybackMonitor);
-            videoPlaybackMonitor = null;
-        }
-        console.log('🎬 Video ended naturally - staying paused');
+    // Setup Audio
+    audio.currentTime = 0;
+    audio.loop = false;
+    audio.playbackRate = 1.0; // Match video rate
+    audio.volume = 1.0;
+
+    // --- Master-Slave Synchronization ---
+
+    // 1. Sync Play/Pause
+    video.addEventListener('play', () => {
+        audio.play().catch(e => console.log('Audio play pending interaction'));
+    });
+    video.addEventListener('pause', () => {
+        audio.pause();
     });
 
-    // Additional safety: prevent video from going past its duration
+    // 2. Sync Time (Seek/Scrub)
+    video.addEventListener('seeking', () => {
+        audio.currentTime = video.currentTime;
+    });
+
+    // 3. Periodic Drift Correction (optional, but good for long videos)
     video.addEventListener('timeupdate', () => {
+        if (Math.abs(audio.currentTime - video.currentTime) > 0.3) {
+            audio.currentTime = video.currentTime;
+        }
+
+        // Safety check for end of video
         if (video.currentTime >= video.duration - 0.1) {
             video.pause();
+            audio.pause(); // Ensure audio stops too
             video.currentTime = video.duration;
             autoScrollEnabled = false;
             if (videoPlaybackMonitor) {
@@ -199,18 +244,34 @@ function init() {
         }
     });
 
+    // Prevent video/audio from looping back to start
+    video.addEventListener('ended', () => {
+        video.pause();
+        audio.pause();
+        video.currentTime = video.duration;
+        autoScrollEnabled = false;
+        if (videoPlaybackMonitor) {
+            clearInterval(videoPlaybackMonitor);
+            videoPlaybackMonitor = null;
+        }
+        console.log('🎬 Experience ended naturally');
+    });
+
     // Start at section 0
     activateSection(0);
 
-    // Attempt autoplay (works because video is muted)
+    // Attempt autoplay
     video.play().then(() => {
         console.log('Video autoplaying successfully');
         startVideoSyncedFlow();
+        // Try audio too (might fail if no interaction)
+        audio.play().catch(() => console.log('Audio waiting for interaction...'));
     }).catch(err => {
         console.warn('Autoplay blocked, attempting workaround:', err);
-        // Fallback: wait for any user interaction
+        // Fallback: wait for interaction
         const startOnInteraction = () => {
             video.play().then(() => {
+                audio.play(); // Should work now on interaction
                 startVideoSyncedFlow();
                 document.removeEventListener('click', startOnInteraction);
                 document.removeEventListener('touchstart', startOnInteraction);
@@ -222,9 +283,20 @@ function init() {
         document.addEventListener('scroll', startOnInteraction);
     });
 
+    // Global interaction listener to unmute/start audio if it failed initially
+    const enableAudio = () => {
+        if (audio.paused && !video.paused) {
+            audio.play();
+        }
+        document.removeEventListener('click', enableAudio);
+    };
+    document.addEventListener('click', enableAudio);
+
     // Listen for manual scrolls
     container.addEventListener('scroll', handleScroll);
 }
+
+
 
 // Start immediately when DOM is ready
 if (document.readyState === 'loading') {

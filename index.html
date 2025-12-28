@@ -1,21 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Protocol Alpha | Secure energy Systems</title>
-    <meta name="description" content="Controlled energy systems for defense and nuclear infrastructure. Precision engineered stability.">
+    <meta name="description"
+        content="Controlled energy systems for defense and nuclear infrastructure. Precision engineered stability.">
     <link rel="stylesheet" href="./style.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&display=swap" rel="stylesheet">
 </head>
+
 <body>
     <div id="app">
         <div class="video-container">
             <video id="intro-video" preload="auto" muted playsinline webkit-playsinline>
                 <source src="./Introslides-Video.mp4" type="video/mp4">
             </video>
+            <audio id="intro-audio" preload="auto" loop="false">
+                <source src="./audio.mp3" type="audio/mp3">
+            </audio>
             <div class="video-overlay"></div>
         </div>
 
@@ -64,4 +70,5 @@
 
     <script type="module" src="./main.js"></script>
 </body>
+
 </html>
