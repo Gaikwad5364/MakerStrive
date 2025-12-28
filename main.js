@@ -7,12 +7,12 @@ const video = document.getElementById('intro-video');
 const enterBtn = document.querySelector('.enter-btn');
 const container = document.querySelector('.content-container');
 
-// Section definitions: 3s, 3s, 3s, 1s
+// Section definitions: 4s, 3s, 3s, 2s (total 12s)
 const sections = [
-    { id: 1, start: 0, end: 3, textId: '#text-1', duration: 3000 },
-    { id: 2, start: 3, end: 6, textId: '#text-2', duration: 3000 },
-    { id: 3, start: 6, end: 9, textId: '#text-3', duration: 3000 },
-    { id: 4, start: 9, end: 10, textId: '.enter-container', duration: 1000 }
+    { id: 1, start: 0, end: 4, textId: '#text-1', duration: 4000 },
+    { id: 2, start: 4, end: 7, textId: '#text-2', duration: 3000 },
+    { id: 3, start: 7, end: 10, textId: '#text-3', duration: 3000 },
+    { id: 4, start: 10, end: 12, textId: '.enter-container', duration: 2000 }
 ];
 
 let currentSection = -1;
@@ -87,7 +87,7 @@ function startVideoSyncedFlow() {
         }
 
         // Handle video end (section 4)
-        if (currentTime >= 9 && currentTime < 10) {
+        if (currentTime >= 10 && currentTime < 12) {
             targetSection = 3;
         }
 
@@ -95,12 +95,25 @@ function startVideoSyncedFlow() {
         if (targetSection !== -1 && targetSection !== lastSectionTriggered) {
             lastSectionTriggered = targetSection;
             scrollToSection(targetSection);
+
+            // If we've reached the final section, stop everything
+            if (targetSection === 3) {
+                autoScrollEnabled = false;
+                clearInterval(videoPlaybackMonitor);
+                videoPlaybackMonitor = null;
+                console.log('🎯 Reached final section - Auto-scroll stopped');
+            }
         }
 
-        // Stop video at 10s
-        if (currentTime >= 10) {
+        // Stop video after 12s (after section 4's full 2-second duration)
+        if (currentTime >= 12) {
             video.pause();
-            clearInterval(videoPlaybackMonitor);
+            autoScrollEnabled = false;
+            if (videoPlaybackMonitor) {
+                clearInterval(videoPlaybackMonitor);
+                videoPlaybackMonitor = null;
+            }
+            console.log('✋ Video completed - Experience ended');
         }
     }, 100); // Check every 100ms
 }
@@ -114,13 +127,21 @@ function handleScroll() {
     if (index >= 0 && index < sections.length) {
         // Detect scroll direction
         if (index < currentSection) {
-            // Scrolled backward - pause auto-scroll
+            // Scrolled BACKWARD - pause auto-scroll, stop video monitoring
             autoScrollEnabled = false;
-            console.log('Manual backward scroll - auto paused');
+            if (videoPlaybackMonitor) {
+                clearInterval(videoPlaybackMonitor);
+                videoPlaybackMonitor = null;
+            }
+            console.log('⬇️ Swipe DOWN - Auto-scroll PAUSED, video free-running');
         } else if (index > currentSection) {
-            // Scrolled forward - resume auto-scroll
+            // Scrolled FORWARD - resume auto-scroll, restart video monitoring
             autoScrollEnabled = true;
-            console.log('Manual forward scroll - auto resumed');
+            if (videoPlaybackMonitor) {
+                clearInterval(videoPlaybackMonitor);
+            }
+            startVideoSyncedFlow();
+            console.log('⬆️ Swipe UP - Auto-scroll RESUMED, 3-3-3-1 flow active');
         }
 
         // Instantly sync video to this section's start time
@@ -129,7 +150,7 @@ function handleScroll() {
             activateSection(index);
 
             // Always play video when manually scrolling (except if at final frame)
-            if (video.paused && !(index === 3 && video.currentTime >= 10)) {
+            if (video.paused && !(index === 3 && video.currentTime >= 12)) {
                 video.play();
             }
         }
@@ -140,43 +161,76 @@ function handleScroll() {
     manualScrollTimeout = setTimeout(() => {
         if (currentSection < 3 && video.paused) {
             video.play();
-        } else if (currentSection === 3 && video.currentTime < 10 && video.paused) {
+        } else if (currentSection === 3 && video.currentTime < 12 && video.paused) {
             video.play();
         }
     }, 200);
 }
 
-// Initialize
+// Initialize immediately on load
 function init() {
     video.currentTime = 0;
     video.loop = false;
+    video.playbackRate = 0.833; // Slow down 10s video to 12s (10/12 = 0.833)
+
+    // Prevent video from looping back to start
+    video.addEventListener('ended', () => {
+        video.pause();
+        video.currentTime = video.duration; // Stay at the very end
+        autoScrollEnabled = false;
+        if (videoPlaybackMonitor) {
+            clearInterval(videoPlaybackMonitor);
+            videoPlaybackMonitor = null;
+        }
+        console.log('🎬 Video ended naturally - staying paused');
+    });
+
+    // Additional safety: prevent video from going past its duration
+    video.addEventListener('timeupdate', () => {
+        if (video.currentTime >= video.duration - 0.1) {
+            video.pause();
+            video.currentTime = video.duration;
+            autoScrollEnabled = false;
+            if (videoPlaybackMonitor) {
+                clearInterval(videoPlaybackMonitor);
+                videoPlaybackMonitor = null;
+            }
+        }
+    });
 
     // Start at section 0
     activateSection(0);
 
-    // Play video continuously
+    // Attempt autoplay (works because video is muted)
     video.play().then(() => {
-        console.log('Video playing continuously');
+        console.log('Video autoplaying successfully');
         startVideoSyncedFlow();
     }).catch(err => {
-        console.warn('Autoplay failed, waiting for interaction');
+        console.warn('Autoplay blocked, attempting workaround:', err);
+        // Fallback: wait for any user interaction
+        const startOnInteraction = () => {
+            video.play().then(() => {
+                startVideoSyncedFlow();
+                document.removeEventListener('click', startOnInteraction);
+                document.removeEventListener('touchstart', startOnInteraction);
+                document.removeEventListener('scroll', startOnInteraction);
+            });
+        };
+        document.addEventListener('click', startOnInteraction);
+        document.addEventListener('touchstart', startOnInteraction);
+        document.addEventListener('scroll', startOnInteraction);
     });
 
     // Listen for manual scrolls
     container.addEventListener('scroll', handleScroll);
 }
 
-// Unlock interaction
-const unlock = () => {
+// Start immediately when DOM is ready
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+} else {
     init();
-    window.removeEventListener('click', unlock);
-    window.removeEventListener('touchstart', unlock);
-};
-
-// Initial setup
-video.pause();
-window.addEventListener('click', unlock);
-window.addEventListener('touchstart', unlock);
+}
 
 // Enter website navigation
 enterBtn.addEventListener('click', () => {
