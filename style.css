@@ -92,8 +92,8 @@ body {
     content: '';
     position: absolute;
     inset: -20px -40px;
-    background: radial-gradient(ellipse at left, rgba(0, 0, 0, 0.6) 0%, transparent 80%);
-    backdrop-filter: blur(4px);
+    background: radial-gradient(ellipse at left, rgba(0, 0, 0, 0.4) 0%, transparent 80%);
+    backdrop-filter: blur(2px);
     z-index: -1;
     mask-image: linear-gradient(to right, black, transparent);
     -webkit-mask-image: linear-gradient(to right, black, transparent);
@@ -208,14 +208,33 @@ body {
         margin-bottom: 0 !important;
     }
 
-    /* Stronger background for better readability */
+    /* Crystal Clear Glass Effect for Mobile */
     .text-block::before {
         mask-image: none !important;
         -webkit-mask-image: none !important;
-        background: rgba(0, 0, 0, 0.75) !important;
-        backdrop-filter: blur(8px);
+        background: rgba(0, 0, 0, 0.2) !important;
+        /* Very light tint only */
+        backdrop-filter: none !important;
+        /* NO BLUR - Keep video sharp */
         inset: -10px;
         border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        /* Clean glass edge */
+        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        /* Subtle depth */
+    }
+
+    /* Boost text contrast since background is transparent */
+    .title {
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .description {
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+        opacity: 1;
+        /* Full opacity for readability */
+        font-weight: 500;
+        /* Slightly bolder */
     }
 
     /* Optimize title size for mobile */

@@ -7,15 +7,18 @@ const video = document.getElementById('intro-video');
 const enterBtn = document.querySelector('.enter-btn');
 const container = document.querySelector('.content-container');
 
-// Section definitions: 4s, 3s, 3s, 2s (total 12s)
+// Section definitions: Adjusted for 10s source video playing over 12s (Rate 0.833)
+// Wall Time: 3s, 4s, 3s, 2s
+// Media Time: 2.5s, 3.33s, 2.5s, 1.67s
 const sections = [
-    { id: 1, start: 0, end: 4, textId: '#text-1', duration: 4000 },
-    { id: 2, start: 4, end: 7, textId: '#text-2', duration: 3000 },
-    { id: 3, start: 7, end: 10, textId: '#text-3', duration: 3000 },
-    { id: 4, start: 10, end: 12, textId: '.enter-container', duration: 2000 }
+    { id: 1, start: 0, end: 2.5, textId: '#text-1', duration: 3000 },
+    { id: 2, start: 2.5, end: 5.83, textId: '#text-2', duration: 4000 },
+    { id: 3, start: 5.83, end: 8.33, textId: '#text-3', duration: 3000 },
+    { id: 4, start: 8.33, end: 10, textId: '.enter-container', duration: 2000 }
 ];
 
 let currentSection = -1;
+let lastSectionTriggered = -1;
 let isTransitioning = false;
 let autoScrollEnabled = true;
 let videoPlaybackMonitor = null;
@@ -70,8 +73,6 @@ function activateSection(sectionIndex) {
 
 // Monitor video playback and trigger section changes based on video time
 function startVideoSyncedFlow() {
-    let lastSectionTriggered = -1;
-
     videoPlaybackMonitor = setInterval(() => {
         if (!autoScrollEnabled) return;
 
@@ -86,8 +87,8 @@ function startVideoSyncedFlow() {
             }
         }
 
-        // Handle video end (section 4)
-        if (currentTime >= 10 && currentTime < 12) {
+        // Handle video end (section 4 active during last segment)
+        if (currentTime >= 8.33 && currentTime < 10) {
             targetSection = 3;
         }
 
@@ -105,8 +106,8 @@ function startVideoSyncedFlow() {
             }
         }
 
-        // Stop video after 12s (after section 4's full 2-second duration)
-        if (currentTime >= 12) {
+        // Stop video exactly at the end (10s)
+        if (currentTime >= video.duration - 0.1 || currentTime >= 9.95) {
             video.pause();
             autoScrollEnabled = false;
             if (videoPlaybackMonitor) {
@@ -141,7 +142,7 @@ function handleScroll() {
                 clearInterval(videoPlaybackMonitor);
             }
             startVideoSyncedFlow();
-            console.log('⬆️ Swipe UP - Auto-scroll RESUMED, 3-3-3-1 flow active');
+            console.log('⬆️ Swipe UP - Auto-scroll RESUMED, 3-4-3-2 flow active');
         }
 
         // Instantly sync video to this section's start time
@@ -150,7 +151,7 @@ function handleScroll() {
             activateSection(index);
 
             // Always play video when manually scrolling (except if at final frame)
-            if (video.paused && !(index === 3 && video.currentTime >= 12)) {
+            if (video.paused && !(index === 3 && video.currentTime >= 9.9)) {
                 video.play();
             }
         }
@@ -161,7 +162,7 @@ function handleScroll() {
     manualScrollTimeout = setTimeout(() => {
         if (currentSection < 3 && video.paused) {
             video.play();
-        } else if (currentSection === 3 && video.currentTime < 12 && video.paused) {
+        } else if (currentSection === 3 && video.currentTime < 9.9 && video.paused) {
             video.play();
         }
     }, 200);
